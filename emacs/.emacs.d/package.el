@@ -1704,8 +1704,24 @@ With prefix argument C-u, copy the file path relative to the project root."
   (interactive)
   (shell-command "rpoisel sleep"))
 
-;; Variables
+(defun rpo/makefile-align-assignments (begin end)
+  "Align Make assignment operators using spaces."
+  (interactive
+   (if (use-region-p)
+       (list (region-beginning) (region-end))
+     (user-error "Select the Make variable assignments first")))
+  (let ((indent-tabs-mode nil))
+    (align-regexp
+     begin end
+     "\\([ \t]*\\)\\(?:[:+?]\\)?="
+     1 1 nil)))
 
+(with-eval-after-load 'make-mode
+  (keymap-set makefile-mode-map
+              "C-c ="
+              #'rpo/makefile-align-assignments))
+
+;; Variables
 (setq kill-buffer-query-functions (delq 'process-kill-buffer-query-function kill-buffer-query-functions))
 (electric-indent-mode -1)
 (setq native-comp-async-report-warnings-errors 'silent) ;; https://www.reddit.com/r/emacs/comments/11a4jz4/emacs_automatically_switches_to_warnings_how_to/
