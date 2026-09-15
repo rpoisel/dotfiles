@@ -1471,7 +1471,8 @@ selects the matching `docker compose exec` service, defaulting to
             ('codex "codex")
             ('mistral-vibe "mistral-vibe")
             (_ "claude-code")))
-         (prefix '("docker" "compose" "-f" ".agent-circus/compose.yaml" "exec" "-ti")))
+         ;; ACP is JSON over stdio; do not allocate a TTY here.
+         (prefix '("docker" "compose" "-f" ".agent-circus/compose.yaml" "exec" "-T")))
     (append prefix (list service))))
 
 (defun rpo/agent-shell-circus-runner-multi (buffer)
@@ -1489,11 +1490,17 @@ Works in both instant mode and deploy mode."
             ('claude-code "claude-code")
             ('codex "codex")
             ('mistral-vibe "mistral-vibe")
+            ('opencode "opencode")
             (_ "claude-code"))))
     (list "agent-circus" "exec" service "--")))
 
 (use-package agent-shell
   :ensure t
+  :init
+
+  ;; Start Codex sessions in full access mode.
+  (setq agent-shell-openai-default-model-id "gpt-5.6-sol"
+        agent-shell-openai-default-session-mode-id "agent-full-access")
   :config
   (define-key agent-shell-mode-map (kbd "C-c C-g") #'agent-shell-cycle-session-mode)
   (setq agent-shell-mistral-authentication
