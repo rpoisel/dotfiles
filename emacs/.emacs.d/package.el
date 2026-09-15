@@ -51,23 +51,6 @@
 (add-to-list 'ispell-skip-region-alist '("#\\+BEGIN_SRC" . "#\\+END_SRC"))
 (add-to-list 'ispell-skip-region-alist '("---" . "---"))
 
-(use-package dracula-theme
-  :ensure t)
-
-(use-package emacs-material-theme
-  :ensure t
-  :vc (:url "https://github.com/xenodium/emacs-materialized-theme")
-  :no-require t)
-
-(use-package standard-themes
-  :ensure t)
-
-(use-package modus-themes
-  :ensure t)
-
-;; (load-theme 'dracula t)
-(load-theme 'materialized t)
-
 (setq fontaine-latest-state-file
       (locate-user-emacs-file "fontaine-latest-state.eld"))
 (setq fontaine-presets
@@ -138,6 +121,40 @@
   ;; per mode with `ligature-mode'.
   (global-ligature-mode t))
 
+(defun rpo/theme-post-load (&rest _)
+  (fontaine-set-preset
+   (or (fontaine-restore-latest-preset)
+       'regular))
+
+  ;; Your tab-bar customizations here
+  (set-face-attribute 'tab-bar-tab nil
+                      :background "#424242"
+                      :foreground "#ffffff"
+                      :weight 'bold)
+
+  (set-face-attribute 'tab-bar-tab-inactive nil
+                      :background "#212121"
+                      :foreground "#bdbdbd"))
+
+(add-hook 'enable-theme-functions #'rpo/theme-post-load)
+
+(use-package dracula-theme
+  :ensure t)
+
+(use-package emacs-material-theme
+  :ensure t
+  :vc (:url "https://github.com/xenodium/emacs-materialized-theme")
+  :no-require t)
+
+(use-package standard-themes
+  :ensure t)
+
+(use-package modus-themes
+  :ensure t)
+
+;; (load-theme 'dracula t)
+(load-theme 'materialized t)
+(rpo/theme-post-load)
 
 (use-package svg-tag-mode
   :ensure)
@@ -321,6 +338,11 @@
 (setq-default tab-width 4)
 (setq indent-line-function 'insert-tab)
 (setq tab-always-indent nil)
+
+(use-package editorconfig
+  :ensure t
+  :config
+  (editorconfig-mode 1))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; ediff                                                                  ;;
@@ -818,7 +840,7 @@
   (setq rg-show-header nil)
   :config
   (setq rg-custom-type-aliases '(("graphql" . "*.graphql *.graphqls gqlgen.yml")))
-  (setq rg-command-line-flags '("--hidden"))
+  ;; (setq rg-command-line-flags '("--hidden"))
   (rg-enable-default-bindings)
 
   ;; Redefine searches from transient, hardcode :files to "everything".
