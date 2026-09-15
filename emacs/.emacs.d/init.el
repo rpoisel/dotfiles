@@ -42,7 +42,26 @@
  '(org-directory "~/Sync/org")
  '(org-trello-current-prefix-keybinding "C-c o")
  '(package-selected-packages
-   '(emacsql-sqlite3 emacsql-sqlite org-noter-pdftools org-pdftools org-re-reveal shell-pop consult-flycheck dash rustic ox-hugo ox-reveal org-tree-slide clang-format crux yasnippet marginalia capf-autosuggest multi-vterm visual-fill-column consult dired-subtree dired-collapse lsp-pyright git-timemachine php-mode lsp-ui projectile treemacs-evil evil-visualstar evil-surround undo-tree rgi tree-sitter zenburn-theme vertico use-package orderless evil)))
+   '(agent-shell async capf-autosuggest chatgpt-shell clang-format
+                 cmake-mode company consult-dir consult-flycheck corfu
+                 csv-mode dape denote diff-hl dired-subtree
+                 dockerfile-mode dracula-theme drag-stuff dumb-jump
+                 dwim-shell-command eat emacs-material-theme
+                 embark-consult envrc evil exec-path-from-shell
+                 expand-region flycheck-eglot fontaine ghostel
+                 git-commit git-link git-timemachine go-mode gptel
+                 graphql-mode guru-mode jenkinsfile-mode json-mode
+                 langtool ligature lua-mode magit marginalia
+                 mixed-pitch multi-vterm multiple-cursors nix-mode
+                 ob-dsq orderless org-appear org-clock-csv
+                 org-noter-pdftools org-re-reveal org-roam
+                 org-superstar ox-hugo pcsv php-mode projectile
+                 request rg rustic shell-pop standard-themes
+                 svg-tag-mode tempel treemacs undo-tree vertico
+                 yaml-mode))
+ '(package-vc-selected-packages
+   '((emacs-material-theme :url
+                           "https://github.com/xenodium/emacs-materialized-theme")))
 
 ;;; init.el ends here
 (custom-set-faces
