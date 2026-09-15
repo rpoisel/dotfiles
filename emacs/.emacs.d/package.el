@@ -1117,6 +1117,17 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
 (use-package org
   :config
   (require 'org-element)
+
+  (put 'browse-url-browser-function 'safe-local-variable #'symbolp)
+  (put 'my-org-browser-profile 'safe-local-variable #'stringp)
+  (defun rpo/org-confirm-elisp-link (link)
+    "Return non-nil when Org should ask before evaluating LINK."
+    (not
+     (string-match-p
+      "\\`(browse-url-\\(firefox\\|chrome\\|chromium\\) \"https?://"
+      link)))
+  (setq org-confirm-elisp-link-function #'rpo/org-confirm-elisp-link)
+
   (setq org-ellipsis " ▾")
   (setq org-refile-targets '((nil :maxlevel . 9)
                              (org-agenda-files :maxlevel . 9)))
@@ -1350,6 +1361,23 @@ With a prefix ARG, remove start location."
                            (org-noter--pretty-print-location location))))))))
   (with-eval-after-load 'pdf-annot
     (add-hook 'pdf-annot-activate-handler-functions #'org-noter-pdftools-jump-to-note)))
+
+(use-package denote
+  :ensure t
+  :hook (dired-mode . denote-dired-mode)
+  :bind
+  (("C-c n n" . denote)
+   ("C-c n r" . denote-rename-file)
+   ("C-c n l" . denote-link)
+   ("C-c n b" . denote-backlinks)
+   ("C-c n d" . denote-dired)
+   ("C-c n g" . denote-grep)
+   ("C-c n R" . denote-rename-file-using-front-matter))
+  :config
+  (setq denote-directory (expand-file-name "~/2nd-brain/"))
+  (setq denote-infer-keywords t)
+  (setq denote-org-store-link-to-heading 'id)
+  (denote-rename-buffer-mode 1))
 
 
 (use-package csv-mode
