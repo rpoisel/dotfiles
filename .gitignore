@@ -1,1 +1,10 @@
 **/*~undo-tree~
+
+.agent-shell/
+.agent-circus/
+.claude/
+
+bash/.bash_completion.d/agent-circus
+
+.env
+.env.local
