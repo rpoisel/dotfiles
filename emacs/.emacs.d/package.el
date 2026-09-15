@@ -1435,46 +1435,6 @@ For example:
             (error "Unexpected path outside of workspace folder: %s" path))
         (error "Refuse to resolve to local filesystem with text file capabilities disabled: %s" path)))))
 
-(defun rpo/agent-shell-devcontainer-runner-multi (buffer)
-  "Return the devcontainer command prefix to run for BUFFER's agent.
-
-  Looks up the agent identifier in BUFFER's `agent-shell' config and
-  selects the matching `devcontainer exec' invocation, defaulting to
-  a plain workspace exec when no identifier-specific override is found."
-  (pcase (map-elt (agent-shell-get-config buffer) :identifier)
-    ('claude-code
-     '("npx" "@devcontainers/cli@0.83.0" "exec" "--workspace-folder" "."
-       "--override-config" ".agent-circus/devcontainer.json"
-       "--id-label" "io.devcontainer.exec-target=claude-code"))
-    ('codex
-     '("npx" "@devcontainers/cli@0.83.0" "exec" "--workspace-folder" "."
-       "--config" ".agent-circus/devcontainer.json"
-       "--override-config" ".agent-circus/devcontainer.json"
-       "--id-label" "io.devcontainer.exec-target=codex"))
-    ('mistral-vibe
-     '("npx" "@devcontainers/cli@0.83.0" "exec" "--workspace-folder" "."
-       "--override-config" ".agent-circus/devcontainer.json"
-       "--id-label" "io.devcontainer.exec-target=mistral-vibe"))
-    (_ '("npx" "@devcontainers/cli@0.83.0" "exec" "--workspace-folder" "."))))
-
-(defun rpo/agent-shell-compose-runner-multi (buffer)
-  "Return the docker compose command prefix to run for BUFFER's agent.
-
-Looks up the agent identifier in BUFFER's `agent-shell' config and
-selects the matching `docker compose exec` service, defaulting to
-\"claude-code\" when no identifier-specific override is found."
-  (let* ((cfg (agent-shell-get-config buffer))
-         (id  (map-elt cfg :identifier))
-         (service
-          (pcase id
-            ('claude-code "claude-code")
-            ('codex "codex")
-            ('mistral-vibe "mistral-vibe")
-            (_ "claude-code")))
-         ;; ACP is JSON over stdio; do not allocate a TTY here.
-         (prefix '("docker" "compose" "-f" ".agent-circus/compose.yaml" "exec" "-T")))
-    (append prefix (list service))))
-
 (defun rpo/agent-shell-circus-runner-multi (buffer)
   "Return the agent-circus exec command prefix to run for BUFFER's agent.
 
