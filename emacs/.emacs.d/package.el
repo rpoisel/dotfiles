@@ -1503,8 +1503,10 @@ Works in both instant mode and deploy mode."
         agent-shell-openai-default-session-mode-id "agent-full-access")
   :config
   (define-key agent-shell-mode-map (kbd "C-c C-g") #'agent-shell-cycle-session-mode)
+
   (setq agent-shell-mistral-authentication
         (agent-shell-mistral-make-authentication :api-key "ignored"))
+
   (setq acp-logging-enabled t)
   (setq agent-shell-command-prefix #'rpo/agent-shell-circus-runner-multi)
   (setq agent-shell-path-resolver-function #'rpo/agent-shell--resolve-container-path)
