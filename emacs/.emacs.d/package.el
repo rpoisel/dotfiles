@@ -1786,6 +1786,7 @@ With prefix argument C-u, copy the file path relative to the project root."
               #'rpo/makefile-align-assignments))
 
 ;; Variables
+(setq confirm-kill-emacs #'yes-or-no-p)
 (setq kill-buffer-query-functions (delq 'process-kill-buffer-query-function kill-buffer-query-functions))
 (electric-indent-mode -1)
 (setq native-comp-async-report-warnings-errors 'silent) ;; https://www.reddit.com/r/emacs/comments/11a4jz4/emacs_automatically_switches_to_warnings_how_to/
