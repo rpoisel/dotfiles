@@ -659,7 +659,7 @@
   :hook ((python-mode-hook . eglot-ensure))
   :config
   (add-to-list 'eglot-server-programs
-               '(python-mode . ("uv" "run" "ty" "server")))
+               '(python-mode . ("uv" "run" "--no-sync" "ty" "server")))
   (add-to-list 'eglot-server-programs
                '((c-mode c++-mode)
                  . ("clangd"
