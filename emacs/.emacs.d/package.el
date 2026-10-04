@@ -695,21 +695,48 @@
 
 ;; Lua
 
-(defun rpo-pipe-and-replace-buffer (cmd)
-  (let* ((tmp-buffer-name (make-temp-name "tmp"))
-               (tmp-buffer (get-buffer-create tmp-buffer-name)))
-          (if (eq 0 (call-shell-region
-                     (point-min) (point-max) cmd nil tmp-buffer))
-              (replace-buffer-contents tmp-buffer 3)
-            (error (concat "pipe and replace buffer failed: " cmd))
-          (kill-buffer tmp-buffer))))
+(defun rpo-pipe-and-replace-buffer (command error-buffer)
+  "Pipe the current buffer through COMMAND.
+
+Replace its contents with stdout only if COMMAND succeeds.
+Send stderr to ERROR-BUFFER."
+  (let ((output-buffer
+         (generate-new-buffer " *rpo-command-output*"))
+        (error-buffer
+         (get-buffer-create error-buffer)))
+    (unwind-protect
+        (let ((exit-status
+               (save-window-excursion
+                 (shell-command-on-region
+                  (point-min)
+                  (point-max)
+                  command
+                  output-buffer  ; stdout
+                  nil            ; do not replace the source yet
+                  error-buffer   ; stderr
+                  nil))))        ; do not display stderr automatically
+          (if (equal exit-status 0)
+              (replace-buffer-contents output-buffer)
+            (display-buffer error-buffer)
+            (user-error "Command failed with status %s: %s"
+                        exit-status command)))
+      (kill-buffer output-buffer))))
+
+(defconst rpo-lua-format-error-buffer "*lua-format-errors*"
+  "Buffer receiving stderr from Lua formatters.")
 
 (defun rpo-lua-format-buffer ()
   (let* ((formatter-cfg-dir (locate-dominating-file "." ".lua-format"))
         (code-format-cfg-dir (locate-dominating-file "." ".editorconfig")))
     (if formatter-cfg-dir
-        (rpo-pipe-and-replace-buffer (concat "lua-format --config=" (expand-file-name (f-join formatter-cfg-dir ".lua-format"))))
-      (if code-format-cfg-dir (rpo-pipe-and-replace-buffer (concat "CodeFormat format --config " (expand-file-name (f-join code-format-cfg-dir ".editorconfig")) " --stdin")) #'er-indent-and-cleanup-region-or-buffer))))
+        (rpo-pipe-and-replace-buffer
+         (concat "lua-format --config=" (expand-file-name (f-join formatter-cfg-dir ".lua-format")))
+         rpo-lua-format-error-buffer)
+      (if code-format-cfg-dir
+          (rpo-pipe-and-replace-buffer
+           (concat "CodeFormat format --config " (expand-file-name (f-join code-format-cfg-dir ".editorconfig")) " --stdin")
+           rpo-lua-format-error-buffer)
+        #'er-indent-and-cleanup-region-or-buffer))))
 
 ;; https://emacs.stackexchange.com/a/5777/36387
 ;; https://emacs-lsp.github.io/lsp-mode/page/lsp-lua-language-server/
@@ -765,13 +792,26 @@
 
 (add-hook 'python-mode-hook 'rpo-turn-on-indent)
 
+(defconst rpo-ruff-error-buffer "*ruff-errors*"
+  "Buffer receiving stderr from Ruff and uv.")
+
 (defun rpo-python-format-buffer ()
-  "Format current buffer in `python-mode` with ruff."
+  "Format the current Python buffer with Ruff."
   (interactive)
   (when rpo-format-on-save
-    (progn
-        (rpo-pipe-and-replace-buffer "uv run ruff check --select I --fix --silent -")
-        (rpo-pipe-and-replace-buffer "uv run ruff format -"))))
+    (let ((shell-command-default-error-buffer
+           rpo-ruff-error-buffer))
+      ;; Remove diagnostics left by the previous run.
+      (with-current-buffer
+          (get-buffer-create rpo-ruff-error-buffer)
+        (erase-buffer))
+
+      (rpo-pipe-and-replace-buffer
+       "uv run --no-sync ruff check --select I --fix --quiet -"
+       rpo-ruff-error-buffer)
+      (rpo-pipe-and-replace-buffer
+       "uv run --no-sync ruff format --quiet -"
+       rpo-ruff-error-buffer))))
 
 (add-hook 'python-mode-hook
           (lambda () (local-set-key
@@ -819,6 +859,9 @@
   (setq rpo-format-on-save (not rpo-format-on-save))
   (message "Format on save is now %s." (if rpo-format-on-save "enabled" "disabled")))
 
+(defconst rpo-yamlfmt-error-buffer "*yamlfmt-errors*"
+  "Buffer receiving stderr from yamlfmt.")
+
 (use-package yaml-mode
   :ensure
   :hook ((yaml-mode-hook . flycheck-mode)
@@ -826,7 +869,9 @@
                              (add-hook 'before-save-hook
                                        (lambda ()
                                          (when (and rpo-format-on-save (locate-dominating-file "." ".yamlfmt"))
-                                           (rpo-pipe-and-replace-buffer "yamlfmt -")))
+                                           (rpo-pipe-and-replace-buffer
+                                            "yamlfmt -"
+                                            rpo-yamlfmt-error-buffer)))
                                        nil 'local)))))
 (add-to-list 'auto-mode-alist '("\\.yml\\'" . yaml-mode))
 (add-to-list 'auto-mode-alist '("\\.yaml\\'" . yaml-mode))
