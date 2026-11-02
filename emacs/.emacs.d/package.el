@@ -1496,9 +1496,9 @@ Works in both instant mode and deploy mode."
             ('codex "codex")
             ('mistral-vibe "mistral-vibe")
             ('opencode "opencode")
-    (list "agent-circus" "exec" service "--")))
             ('pi "pi")
             (_ "opencode"))))
+    (list "agent-circus" "--log-level" "DEBUG" "--log-file" "/tmp/agent-circus.log" "exec" service "--")))
 
 (use-package agent-shell
   :ensure t
