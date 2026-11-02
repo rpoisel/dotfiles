@@ -1500,6 +1500,14 @@ Works in both instant mode and deploy mode."
             (_ "opencode"))))
     (list "agent-circus" "--log-level" "DEBUG" "--log-file" "/tmp/agent-circus.log" "exec" service "--")))
 
+(defun rpo/agent-shell-cleanup-for (buffer)
+  "Remove container associated with current agent-shell BUFFER."
+  (message "agent-shell-cleanup: %s" (buffer-name buffer)))
+
+(defun rpo/agent-shell-cleanup ()
+  "Run before `agent-shell--clean-up` while agent-shell state is still available."
+  (rpo/agent-shell-cleanup-for (current-buffer)))
+
 (use-package agent-shell
   :ensure t
   :init
@@ -1516,7 +1524,9 @@ Works in both instant mode and deploy mode."
   (setq acp-logging-enabled t)
   (setq agent-shell-command-prefix #'rpo/agent-shell-circus-runner-multi)
   (setq agent-shell-path-resolver-function #'rpo/agent-shell--resolve-container-path)
-  (setq agent-shell-file-completion-enabled t))
+  (setq agent-shell-file-completion-enabled t)
+
+  (advice-add 'agent-shell--clean-up :before #'rpo/agent-shell-cleanup))
 
 ;; the following package is required by chatgpt-shell in order to parse the awesome prompts
 (use-package pcsv
