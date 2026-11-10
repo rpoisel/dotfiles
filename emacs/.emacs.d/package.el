@@ -1480,25 +1480,67 @@ For example:
             (error "Unexpected path outside of workspace folder: %s" path))
         (error "Refuse to resolve to local filesystem with text file capabilities disabled: %s" path)))))
 
+(defcustom rpo/agent-shell-circus-backend 'msb-circus
+  "Which circus backend agent-shell uses for new sessions.
+`agent-circus' runs harnesses in Docker or Podman containers.
+`msb-circus' runs harnesses in a Microsandbox micro-VM."
+  :type '(radio
+          (const :tag "agent-circus (Docker or Podman)" agent-circus)
+          (const :tag "msb-circus (Microsandbox)" msb-circus))
+  :group 'agent-shell)
+
+(defun rpo/agent-shell-circus-set-backend (backend)
+  "Select BACKEND (`agent-circus' or `msb-circus') for new sessions.
+Running sessions keep the backend they started with."
+  (interactive
+   (list (intern (completing-read "Backend: "
+                                  '("agent-circus" "msb-circus")
+                                  nil t))))
+  (unless (memq backend '(agent-circus msb-circus))
+    (user-error "Unknown backend: %s" backend))
+  (setq rpo/agent-shell-circus-backend backend)
+  (message "agent-shell will use %s for new sessions." backend))
+
+(defun rpo/agent-shell-circus--agent-circus-service (identifier)
+  "Return the agent-circus service name for IDENTIFIER."
+  (pcase identifier
+    ('claude-code "claude-code")
+    ('codex "codex")
+    ('mistral-vibe "mistral-vibe")
+    ('opencode "opencode")
+    ('pi "pi")
+    (_ "opencode")))
+
+(defun rpo/agent-shell-circus--msb-harness (identifier)
+  "Return the msb-circus harness command for IDENTIFIER.
+
+The msb-circus sandbox carries Pi and OpenCode. Every identifier
+without a harness in the sandbox falls back to Pi through the
+pi-acp adapter."
+  (pcase identifier
+    ('codex '("codex-acp"))
+    ('claude-code '("claude-agent-acp"))
+    ('opencode '("opencode" "acp"))
+    (_ '("pi-acp"))))
+
 (defun rpo/agent-shell-circus-runner-multi (buffer)
-  "Return the agent-circus exec command prefix to run for BUFFER's agent.
+  "Return the circus exec command prefix to run for BUFFER's agent.
 
-Looks up the agent identifier in BUFFER's `agent-shell' config and
-selects the matching `agent-circus exec` service, defaulting to
-\"claude-code\" when no identifier-specific override is found.
-
-Works in both instant mode and deploy mode."
-  (let* ((cfg (agent-shell-get-config buffer))
-         (id  (map-elt cfg :identifier))
-         (service
-          (pcase id
-            ('claude-code "claude-code")
-            ('codex "codex")
-            ('mistral-vibe "mistral-vibe")
-            ('opencode "opencode")
-            ('pi "pi")
-            (_ "opencode"))))
-    (list "agent-circus" "--log-level" "DEBUG" "--log-file" "/tmp/agent-circus.log" "exec" service "--")))
+The command prefix depends on `rpo/agent-shell-circus-backend'.
+agent-circus selects the service by identifier. msb-circus always
+runs in ACP mode and selects the harness by identifier."
+  (let ((id (map-elt (agent-shell-get-config buffer) :identifier)))
+    (pcase rpo/agent-shell-circus-backend
+      ('msb-circus
+       (append (list "msb-circus" "--log-level" "DEBUG"
+                     "--log-file" "/tmp/msb-circus.log"
+                     "exec" "--acp" "--")
+               (rpo/agent-shell-circus--msb-harness id)))
+      (_
+       (append (list "agent-circus" "--log-level" "DEBUG"
+                     "--log-file" "/tmp/agent-circus.log"
+                     "exec")
+               (list (rpo/agent-shell-circus--agent-circus-service id) "--"))))))
 
 (defun rpo/agent-shell-cleanup-for (buffer)
   "Remove container associated with current agent-shell BUFFER."
@@ -1510,7 +1552,11 @@ Works in both instant mode and deploy mode."
 
 (use-package agent-shell
   :ensure t
+  ;; :load-path "/home/rpoisel/git/ai/agent-shell"
   :init
+  ;; Optional: avoid restored/latest sessions pre-populating the live prompt.
+  ;; Use `prompt` instead if you still want to choose between previous sessions.
+  ;; (setq agent-shell-session-strategy 'new)
 
   ;; Start Codex sessions in full access mode.
   (setq agent-shell-openai-default-model-id "gpt-5.6-sol"
@@ -1537,6 +1583,7 @@ Works in both instant mode and deploy mode."
 
 (use-package envrc
   :ensure t)
+  ;; :load-path "/home/rpoisel/git/emacs/envrc")
 
 (use-package request
   :ensure t)
