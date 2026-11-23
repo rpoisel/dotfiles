@@ -1453,94 +1453,47 @@ With a prefix ARG, remove start location."
   (add-hook 'chatgpt-shell-mode-hook
             (lambda () (setq-local tab-width 8))))
 
-(defconst rpo/agent-shell--container-workspace-path "/workspace/"
-  "The workspace path inside agent containers.")
+(defvar rpo/agent-shell-circus-workspace-path "/workspace/"
+  "Workspace path inside the agent-circus sandbox, with a trailing slash.")
 
-(defun rpo/agent-shell--resolve-container-path (path)
-  "Resolve PATH between local filesystem and container workspace.
+(defun rpo/agent-shell-circus-resolve-path (path)
+  "Resolve PATH between local filesystem and the sandbox workspace.
 
 For example:
 
 - /workspace/README.md
-    => /home/xenodium/projects/kitchen-sink/README.md
-- /home/xenodium/projects/kitchen-sink/README.md
+    => /home/you/projects/my-project/README.md
+- /home/you/projects/my-project/README.md
     => /workspace/README.md"
-  (let ((cwd (agent-shell-cwd)))
+  (let ((cwd (agent-shell-cwd))
+        (guest-path rpo/agent-shell-circus-workspace-path))
     (if (string-prefix-p cwd path)
-        ;; Local -> container
-        (string-replace cwd rpo/agent-shell--container-workspace-path path)
-      ;; Container -> local
+        ;; Local -> sandbox
+        (string-replace cwd guest-path path)
+      ;; Sandbox -> local
       (if agent-shell-text-file-capabilities
-          (if-let* ((_ (string-prefix-p rpo/agent-shell--container-workspace-path path))
+          (if-let* ((_ (string-prefix-p guest-path path))
                     (local-path (expand-file-name
-                                 (string-replace rpo/agent-shell--container-workspace-path cwd path))))
+                                 (string-replace guest-path cwd path))))
               (or
                (and (file-in-directory-p local-path cwd) local-path)
                (error "Resolves to path outside of working directory: %s" path))
             (error "Unexpected path outside of workspace folder: %s" path))
         (error "Refuse to resolve to local filesystem with text file capabilities disabled: %s" path)))))
 
-(defcustom rpo/agent-shell-circus-backend 'msb-circus
-  "Which circus backend agent-shell uses for new sessions.
-`agent-circus' runs harnesses in Docker or Podman containers.
-`msb-circus' runs harnesses in a Microsandbox micro-VM."
-  :type '(radio
-          (const :tag "agent-circus (Docker or Podman)" agent-circus)
-          (const :tag "msb-circus (Microsandbox)" msb-circus))
-  :group 'agent-shell)
+(defun rpo/agent-shell-circus-runner (_buffer)
+  "Return the agent-circus exec command prefix for any agent.
 
-(defun rpo/agent-shell-circus-set-backend (backend)
-  "Select BACKEND (`agent-circus' or `msb-circus') for new sessions.
-Running sessions keep the backend they started with."
-  (interactive
-   (list (intern (completing-read "Backend: "
-                                  '("agent-circus" "msb-circus")
-                                  nil t))))
-  (unless (memq backend '(agent-circus msb-circus))
-    (user-error "Unknown backend: %s" backend))
-  (setq rpo/agent-shell-circus-backend backend)
-  (message "agent-shell will use %s for new sessions." backend))
+The prefix is the same for every agent-shell buffer, so the buffer
+argument is unused.
 
-(defun rpo/agent-shell-circus--agent-circus-service (identifier)
-  "Return the agent-circus service name for IDENTIFIER."
-  (pcase identifier
-    ('claude-code "claude-code")
-    ('codex "codex")
-    ('mistral-vibe "mistral-vibe")
-    ('opencode "opencode")
-    ('pi "pi")
-    (_ "opencode")))
-
-(defun rpo/agent-shell-circus--msb-harness (identifier)
-  "Return the msb-circus harness command for IDENTIFIER.
-
-The msb-circus sandbox carries Pi and OpenCode. Every identifier
-without a harness in the sandbox falls back to Pi through the
-pi-acp adapter."
-  (pcase identifier
-    ('codex '("codex-acp"))
-    ('claude-code '("claude-agent-acp"))
-    ('opencode '("opencode" "acp"))
-    (_ '("pi-acp"))))
-
-(defun rpo/agent-shell-circus-runner-multi (buffer)
-  "Return the circus exec command prefix to run for BUFFER's agent.
-
-The command prefix depends on `rpo/agent-shell-circus-backend'.
-agent-circus selects the service by identifier. msb-circus always
-runs in ACP mode and selects the harness by identifier."
-  (let ((id (map-elt (agent-shell-get-config buffer) :identifier)))
-    (pcase rpo/agent-shell-circus-backend
-      ('msb-circus
-       (append (list "msb-circus" "--log-level" "DEBUG"
-                     "--log-file" "/tmp/msb-circus.log"
-                     "exec" "--acp" "--")
-               (rpo/agent-shell-circus--msb-harness id)))
-      (_
-       (append (list "agent-circus" "--log-level" "DEBUG"
-                     "--log-file" "/tmp/agent-circus.log"
-                     "exec")
-               (list (rpo/agent-shell-circus--agent-circus-service id) "--"))))))
+This returns the prefix only. agent-shell appends the agent's own
+ACP command (for example \='(\"opencode\" \"acp\") for OpenCode)
+after the prefix. Do NOT add a harness command to the prefix: the
+doubled command makes the guest harness reject its arguments."
+  (list "agent-circus" "--log-level" "DEBUG"
+        "--log-file" "/tmp/agent-circus.log"
+        "exec" "--acp" "--"))
 
 (defun rpo/agent-shell-cleanup-for (buffer)
   "Remove container associated with current agent-shell BUFFER."
@@ -1568,8 +1521,8 @@ runs in ACP mode and selects the harness by identifier."
         (agent-shell-mistral-make-authentication :api-key "ignored"))
 
   (setq acp-logging-enabled t)
-  (setq agent-shell-command-prefix #'rpo/agent-shell-circus-runner-multi)
-  (setq agent-shell-path-resolver-function #'rpo/agent-shell--resolve-container-path)
+  (setq agent-shell-command-prefix #'rpo/agent-shell-circus-runner)
+  (setq agent-shell-path-resolver-function #'rpo/agent-shell-circus-resolve-path)
   (setq agent-shell-file-completion-enabled t)
 
   (advice-add 'agent-shell--clean-up :before #'rpo/agent-shell-cleanup))
