@@ -657,6 +657,7 @@
 (use-package eglot
   :ensure t
   :hook ((python-mode-hook . eglot-ensure))
+  :hook ((lua-ts-mode-hook . eglot-ensure))
   :config
   (add-to-list 'eglot-server-programs
                '(python-mode . ("uv" "run" "--no-sync" "ty" "server")))
@@ -722,24 +723,35 @@ Send stderr to ERROR-BUFFER."
                         exit-status command)))
       (kill-buffer output-buffer))))
 
-(defconst rpo-lua-format-error-buffer "*lua-format-errors*"
-  "Buffer receiving stderr from Lua formatters.")
+(defconst rpo-stylua-error-buffer "*stylua-errors*"
+  "Buffer receiving stderr from StyLua.")
 
-(defun rpo-lua-format-buffer ()
-  (let* ((formatter-cfg-dir (locate-dominating-file "." ".lua-format"))
-        (code-format-cfg-dir (locate-dominating-file "." ".editorconfig")))
-    (if formatter-cfg-dir
-        (rpo-pipe-and-replace-buffer
-         (concat "lua-format --config=" (expand-file-name (f-join formatter-cfg-dir ".lua-format")))
-         rpo-lua-format-error-buffer)
-      (if code-format-cfg-dir
-          (rpo-pipe-and-replace-buffer
-           (concat "CodeFormat format --config " (expand-file-name (f-join code-format-cfg-dir ".editorconfig")) " --stdin")
-           rpo-lua-format-error-buffer)
-        #'er-indent-and-cleanup-region-or-buffer))))
+(defun rpo-stylua-format-buffer ()
+  (let* ((stylua-cfg-dir (locate-dominating-file
+                          "."
+                          (lambda (dir)
+                            (or (file-exists-p (expand-file-name ".stylua.toml" dir))
+                                (file-exists-p (expand-file-name "stylua.toml" dir))))))
+         (code-format-cfg-dir (locate-dominating-file "." ".editorconfig")))
+    (cond
+     (stylua-cfg-dir
+      (rpo-pipe-and-replace-buffer
+       (concat "stylua --config-path="
+               (shell-quote-argument
+                (expand-file-name ".stylua.toml" stylua-cfg-dir))
+               " --stdin-filepath "
+               (shell-quote-argument (or buffer-file-name "unnamed.lua"))
+               " -")
+       rpo-stylua-error-buffer))
+     (code-format-cfg-dir
+      ;; StyLua picks up .editorconfig automatically when no stylua.toml exists.
+      (rpo-pipe-and-replace-buffer
+       (concat "stylua --stdin-filepath "
+               (shell-quote-argument (or buffer-file-name "unnamed.lua"))
+               " -")
+       rpo-stylua-error-buffer))
+     (t #'er-indent-and-cleanup-region-or-buffer))))
 
-;; https://emacs.stackexchange.com/a/5777/36387
-;; https://emacs-lsp.github.io/lsp-mode/page/lsp-lua-language-server/
 (use-package lua-mode
   :ensure
   :mode "\\.lua$"
@@ -748,7 +760,7 @@ Send stderr to ERROR-BUFFER."
   (setq lua-indent-level 4
         lua-indent-string-contents t
         lua-prefix-key nil))
-(add-hook 'lua-mode-hook (lambda () (add-hook 'before-save-hook #'rpo-lua-format-buffer nil 'local)))
+(add-hook 'lua-mode-hook (lambda () (add-hook 'before-save-hook #'rpo-stylua-format-buffer nil 'local)))
 (add-hook 'lua-mode-hook 'rpo-turn-on-indent)
 
 ;; (remove-hook 'lua-mode-hook #'lua-add-before-save-hook)
