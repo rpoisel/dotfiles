@@ -94,3 +94,38 @@ alias bc="bc -l"
 alias to_upper="tr a-z A-Z"
 alias lgc="labgrid-client"
 
+GIT_IDENTITY_NAME="Rainer Poisel"
+GIT_IDENTITY_EMAIL="rainer@honeytreelabs.com"
+
+# Rewrite the last N commits in a linear history with this identity.
+# Usage: resign <number-of-commits>
+resign() {
+    local count=${1-}
+    if ! [[ $count =~ ^[1-9][0-9]*$ ]]; then
+        echo 'usage: resign <positive number of commits>' >&2
+        return 2
+    fi
+
+    local name="$GIT_IDENTITY_NAME" email="$GIT_IDENTITY_EMAIL"
+
+    # Store shell-quoted identity values in the rebase todo so they
+    # are still available if the rebase is resumed in another shell.
+    local exec_cmd="name='${name//\'/\'\\\'\'}'; email='${email//\'/\'\\\'\'}';"
+    exec_cmd+='
+        original=$(git log -1 --format=%B) &&
+        filtered=$(printf "%s\n" "$original" |
+            sed "/^[[:blank:]]*Co-Authored-By[[:blank:]]*:/Id") &&
+        message=$(printf "%s\n" "$filtered" |
+            git interpret-trailers --if-exists=replace --if-missing=add
+            --trailer "Signed-off-by: $name <$email>") &&
+        printf "%s\n" "$message" |
+            GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email"
+            git commit --amend --only --allow-empty --gpg-sign
+            --cleanup=verbatim --author="$name <$email>" -F -
+    '
+    exec_cmd=${exec_cmd//$'\n'/ }
+
+    GIT_SEQUENCE_EDITOR=true git rebase -i \
+        --no-autosquash --reschedule-failed-exec \
+        --exec "$exec_cmd" "HEAD~$count"
+}
