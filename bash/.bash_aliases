@@ -94,19 +94,29 @@ alias bc="bc -l"
 alias to_upper="tr a-z A-Z"
 alias lgc="labgrid-client"
 
-GIT_IDENTITY_NAME="Rainer Poisel"
-GIT_IDENTITY_EMAIL="rainer@honeytreelabs.com"
+# Known identities, keyed by a short handle used on the command line.
+declare -A GIT_IDENTITY_NAME GIT_IDENTITY_EMAIL
+GIT_IDENTITY_NAME[htl]="Rainer Poisel"
+GIT_IDENTITY_EMAIL[htl]="rainer@honeytreelabs.com"
+GIT_IDENTITY_NAME[ef]="Rainer Poisel"
+GIT_IDENTITY_EMAIL[ef]="rainer@embedded-focus.com"
 
-# Rewrite the last N commits in a linear history with this identity.
-# Usage: resign <number-of-commits>
+# Rewrite the last N commits in a linear history with a known identity.
+# Usage: resign <identity> [number-of-commits]
 resign() {
-    local count=${1-}
+    local key=${1-} count=${2:-1}
     if ! [[ $count =~ ^[1-9][0-9]*$ ]]; then
-        echo 'usage: resign <positive number of commits>' >&2
+        echo 'usage: resign <identity> [positive number of commits]' >&2
+        echo 'known identities: '"${!GIT_IDENTITY_NAME[*]}" >&2
         return 2
     fi
 
-    local name="$GIT_IDENTITY_NAME" email="$GIT_IDENTITY_EMAIL"
+    local name=${GIT_IDENTITY_NAME[$key]-} email=${GIT_IDENTITY_EMAIL[$key]-}
+    if [[ -z $name || -z $email ]]; then
+        echo "resign: unknown identity '$key'" >&2
+        echo 'known identities: '"${!GIT_IDENTITY_NAME[*]}" >&2
+        return 2
+    fi
 
     # Store shell-quoted identity values in the rebase todo so they
     # are still available if the rebase is resumed in another shell.
