@@ -101,11 +101,54 @@ GIT_IDENTITY_EMAIL[htl]="rainer@honeytreelabs.com"
 GIT_IDENTITY_NAME[ef]="Rainer Poisel"
 GIT_IDENTITY_EMAIL[ef]="rainer@embedded-focus.com"
 
+# Determine the rebase base from the optional argument to `resign`:
+#   - a number N: the last N commits (linear history only; merge commits
+#     inside the range are rejected because the counting gets confusing)
+#   - 'auto': the newest commit carrying a good signature; everything after
+#     it is resigned
+#   - a commit-ish: used as the parent of the commits to resign
+# With no argument this defaults to HEAD~1, like an explicit empty argument.
+# Prints the base commit on success.
+resign_base() {
+    local arg=${1-}
+    if [[ $arg =~ ^[1-9][0-9]*$ ]]; then
+        local base="HEAD~${arg}"
+        if ! git rev-parse -q --verify "${base}^{commit}" >/dev/null; then
+            echo "resign: history does not reach ${base}" >&2
+            return 1
+        fi
+        if [ -n "$(git log --merges --oneline "${base}..HEAD")" ]; then
+            echo "resign: merge commit within the last ${arg} commits; pass a parent commit or 'auto' instead" >&2
+            return 1
+        fi
+        printf '%s' "${base}"
+    elif [[ $arg == auto ]]; then
+        local good
+        good=$(git log --format='%H %G?' | awk '$2 == "G" { print $1; exit }')
+        if [[ -z $good ]]; then
+            echo "resign: no commit with a good signature found" >&2
+            return 1
+        fi
+        printf '%s' "${good}"
+    else
+        if [[ -n $arg ]] && ! git rev-parse -q --verify "${arg}^{commit}" >/dev/null; then
+            echo "resign: invalid base commit '${arg}'" >&2
+            return 1
+        fi
+        printf '%s' "${arg:-HEAD~1}"
+    fi
+}
+
 # Rewrite commits after <base> (inclusive of side branches and merges)
 # with a known identity and a Signed-off-by trailer.
-# Usage: resign <identity> [base-commit]
+# <base> is a number of commits, 'auto', or a parent commit
+# (see resign_base).
+# Usage: resign <identity> [N|auto|base-commit]
 resign() {
-    local key=${1-} base=${2-HEAD~1}
+    local key=${1-} base
+    if ! base=$(resign_base "${2-}"); then
+        return 1
+    fi
     local name=${GIT_IDENTITY_NAME[$key]-} email=${GIT_IDENTITY_EMAIL[$key]-}
     if [[ -z $name || -z $email ]]; then
         echo "resign: unknown identity '$key'" >&2
