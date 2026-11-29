@@ -101,20 +101,15 @@ GIT_IDENTITY_EMAIL[htl]="rainer@honeytreelabs.com"
 GIT_IDENTITY_NAME[ef]="Rainer Poisel"
 GIT_IDENTITY_EMAIL[ef]="rainer@embedded-focus.com"
 
-# Rewrite the last N commits in a linear history with a known identity.
-# Usage: resign <identity> [number-of-commits]
+# Rewrite commits after <base> (inclusive of side branches and merges)
+# with a known identity and a Signed-off-by trailer.
+# Usage: resign <identity> [base-commit]
 resign() {
-    local key=${1-} count=${2:-1}
-    if ! [[ $count =~ ^[1-9][0-9]*$ ]]; then
-        echo 'usage: resign <identity> [positive number of commits]' >&2
-        echo 'known identities: '"${!GIT_IDENTITY_NAME[*]}" >&2
-        return 2
-    fi
-
+    local key=${1-} base=${2-HEAD~1}
     local name=${GIT_IDENTITY_NAME[$key]-} email=${GIT_IDENTITY_EMAIL[$key]-}
     if [[ -z $name || -z $email ]]; then
         echo "resign: unknown identity '$key'" >&2
-        echo 'known identities: '"${!GIT_IDENTITY_NAME[*]}" >&2
+        echo "known identities: ${!GIT_IDENTITY_NAME[*]}" >&2
         return 2
     fi
 
@@ -136,6 +131,6 @@ resign() {
     exec_cmd=${exec_cmd//$'\n'/ }
 
     GIT_SEQUENCE_EDITOR=true git rebase -i \
-        --no-autosquash --reschedule-failed-exec \
-        --exec "$exec_cmd" "HEAD~$count"
+        --rebase-merges --no-autosquash --reschedule-failed-exec \
+        --exec "$exec_cmd" "$base"
 }
