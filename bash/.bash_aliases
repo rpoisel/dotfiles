@@ -104,13 +104,12 @@ GIT_IDENTITY_EMAIL[ef]="rainer@embedded-focus.com"
 # Determine the rebase base from the optional argument to `resign`:
 #   - a number N: the last N commits (linear history only; merge commits
 #     inside the range are rejected because the counting gets confusing)
-#   - 'auto': the newest commit carrying a good signature; everything after
-#     it is resigned
 #   - a commit-ish: used as the parent of the commits to resign
-# With no argument this defaults to HEAD~1, like an explicit empty argument.
+#   - 'auto' (also the default when the argument is omitted): the newest
+#     commit carrying a good signature; everything after it is resigned
 # Prints the base commit on success.
 resign_base() {
-    local arg=${1-}
+    local arg=${1-auto}
     if [[ $arg =~ ^[1-9][0-9]*$ ]]; then
         local base="HEAD~${arg}"
         if ! git rev-parse -q --verify "${base}^{commit}" >/dev/null; then
@@ -141,12 +140,12 @@ resign_base() {
 
 # Rewrite commits after <base> (inclusive of side branches and merges)
 # with a known identity and a Signed-off-by trailer.
-# <base> is a number of commits, 'auto', or a parent commit
-# (see resign_base).
-# Usage: resign <identity> [N|auto|base-commit]
+# <base> is a number of commits or a parent commit; it defaults to
+# 'auto' (see resign_base).
+# Usage: resign <identity> [N|base-commit]
 resign() {
     local key=${1-} base
-    if ! base=$(resign_base "${2-}"); then
+    if ! base=$(resign_base "${2-auto}"); then
         return 1
     fi
     local name=${GIT_IDENTITY_NAME[$key]-} email=${GIT_IDENTITY_EMAIL[$key]-}
