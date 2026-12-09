@@ -1803,6 +1803,18 @@ projects, not only the current one."
       "Convert from yaml to json using yq"
       "yq -pyaml -P -ojson '<<f>>' > '<<fne>>.json'"
       :utils "yq"))
+   (defun rpo/dwim-shell-command-renderknecht-to-html ()
+     (interactive)
+     (dwim-shell-command-on-marked-files
+      "Convert from to HTML using renderknecht"
+      "renderknecht-wrapper --format=html < '<<f>>' > '<<fne>>.html'"
+      :utils "renderknecht"))
+   (defun rpo/dwim-shell-command-renderknecht-to-pdf ()
+     (interactive)
+     (dwim-shell-command-on-marked-files
+      "Convert from to PDF using renderknecht"
+      "renderknecht-wrapper --format=pdf < '<<f>>' > '<<fne>>.pdf'"
+      :utils "renderknecht"))
    (defun rpo/dwim-shell-command-retroify (preset)
   "Apply retro pixel effect to marked images using ImageMagick.
 PRESET must be one of: cga, ega, vga, gameboy."
