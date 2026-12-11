@@ -1453,7 +1453,22 @@ With a prefix ARG, remove start location."
 (setq initial-major-mode 'text-mode)
 
 (use-package gptel
-  :ensure)
+  :ensure
+  :config
+  (gptel-make-openai "DGX Spark rpoisel"
+    :host "dgx-spark-000.lan:8888"
+    :protocol "http"
+    :endpoint "/v1/chat/completions"
+    :key "local"
+    :stream t
+    :models
+    '((local/GLM-5.3-Flash-EXL3
+       :description "GLM-5.3-Flash-EXL3 (local, DGX Spark)"
+       :capabilities (reasoning)
+       :context-window 1048576)))
+  (setq gptel-backend (gptel-get-backend "DGX Spark rpoisel")
+        gptel-model 'local/GLM-5.3-Flash-EXL3
+        gptel-api-key "local"))
 
 (use-package chatgpt-shell
   :ensure t
