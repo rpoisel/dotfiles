@@ -275,15 +275,29 @@
   :init
   (setq dired-omit-verbose nil)
   :hook
-  ;; (dired-mode-hook . dired-omit-mode)
   (dired-mode-hook . dired-hide-details-mode)
+  (dired-mode-hook . dired-omit-mode)
   :config
   (progn
-    (setq dired-omit-verbose nil)
-    ;; toggle `dired-omit-mode' with C-x M-o
-    (add-hook 'dired-mode-hook #'dired-omit-mode)
+    ;; Hide .DS_Store (macOS Finder metadata) and undo-tree history
+    ;; files in addition to the built-in defaults (autosave files,
+    ;; "." and "..").
     (setq dired-omit-files
-          (concat dired-omit-files "\\|^.DS_STORE$\\|\\.~undo-tree~$"))))
+          (concat dired-omit-files
+                  "\\|\\`\\.DS_Store\\'"
+                  "\\|\\.~undo-tree~\\'"))
+    ;; Binary artifacts (object files, shared objects, executables,
+    ;; bytecode, ...) reach the omit list via `dired-omit-extensions',
+    ;; which inherits `completion-ignored-extensions'.  Strip them so
+    ;; they stay visible.  Toggle omit mode with C-x M-o.
+    (setq dired-omit-extensions
+          (seq-remove
+           (lambda (ext)
+             (member ext '(".o" ".obj" ".so" ".a" ".lib" ".dll" ".dylib"
+                           ".exe" ".com" ".bin" ".lbin" ".ln" ".lo"
+                           ".la" ".o1" ".elc" ".pyc" ".pyo" ".fas"
+                           ".fasl" ".fsl" ".ufsl" ".sse" ".class")))
+           completion-ignored-extensions))))
 
 (use-package dired-aux
   :after dired
