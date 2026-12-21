@@ -1666,8 +1666,7 @@ projects, not only the current one."
   ;; (setq agent-shell-session-strategy 'new)
 
   ;; Start Codex sessions in full access mode.
-  (setq agent-shell-openai-default-model-id "gpt-5.6-sol"
-        agent-shell-openai-default-session-mode-id "agent-full-access")
+  (setq agent-shell-openai-default-session-mode-id "agent-full-access")
   :config
   (define-key agent-shell-mode-map (kbd "C-c C-g") #'agent-shell-cycle-session-mode)
 
