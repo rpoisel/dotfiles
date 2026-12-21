@@ -1670,8 +1670,12 @@ projects, not only the current one."
   :config
   (define-key agent-shell-mode-map (kbd "C-c C-g") #'agent-shell-cycle-session-mode)
 
+  ;; Mistral Vibe: let the CLI use its own credentials (from `vibe --setup',
+  ;; ~/.vibe/.env or the OS keyring) instead of an API key. agent-shell runs
+  ;; vibe-acp through the agent-circus sandbox, where the credentials arrive
+  ;; via the ~/.vibe mount and startup hook (see .agent-circus/config.toml).
   (setq agent-shell-mistral-authentication
-        (agent-shell-mistral-make-authentication :api-key "ignored"))
+        (agent-shell-mistral-make-authentication :none t))
 
   (setq acp-logging-enabled t)
   (setq agent-shell-command-prefix #'rpo/agent-shell-circus-runner)
